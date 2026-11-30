@@ -33,12 +33,14 @@
     ///   - host: API host name. Defaults to `"generativelanguage.googleapis.com"`.
     ///   - apiVersion: API version path segment. Defaults to `"v1beta"`.
     ///   - configuration: Optional `URLSessionConfiguration`. Defaults to `.ephemeral`.
+    ///   - maximumToolCallingTurns: Maximum tool-calling turns allowed per prompt. Defaults to `10`.
     init(
       name: String,
       apiKey: String,
       host: String = "generativelanguage.googleapis.com",
       apiVersion: String = "v1beta",
-      configuration: URLSessionConfiguration = .ephemeral
+      configuration: URLSessionConfiguration = .ephemeral,
+      maximumToolCallingTurns: Int = 10
     ) {
       self.init(
         modelResource: ModelResource(
@@ -51,7 +53,8 @@
           apiVersion: apiVersion
         ),
         headerProvider: { ["x-goog-api-key": apiKey] },
-        configuration: configuration
+        configuration: configuration,
+        maximumToolCallingTurns: maximumToolCallingTurns
       )
     }
   }

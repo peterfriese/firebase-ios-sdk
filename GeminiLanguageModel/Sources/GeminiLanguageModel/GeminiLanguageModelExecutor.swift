@@ -46,6 +46,9 @@
         /// The `URLSessionConfiguration` to use.
         let sessionConfiguration: URLSessionConfiguration
 
+        /// The maximum number of tool-calling turns allowed per prompt.
+        let maximumToolCallingTurns: Int
+
         /// Initializes an executor configuration.
         ///
         /// - Parameters:
@@ -53,16 +56,19 @@
         ///   - endpointConfiguration: The network endpoint configuration.
         ///   - headerProvider: An optional async provider for dynamic headers.
         ///   - sessionConfiguration: The `URLSessionConfiguration` to use.
+        ///   - maximumToolCallingTurns: Maximum tool-calling turns allowed per prompt.
         init(
           modelResource: ModelResource,
           endpointConfiguration: EndpointConfiguration,
           headerProvider: HeaderProvider?,
-          sessionConfiguration: URLSessionConfiguration
+          sessionConfiguration: URLSessionConfiguration,
+          maximumToolCallingTurns: Int = Executor.maximumToolCallingTurns
         ) {
           self.modelResource = modelResource
           self.endpointConfiguration = endpointConfiguration
           self.headerProvider = headerProvider
           self.sessionConfiguration = sessionConfiguration
+          self.maximumToolCallingTurns = max(1, maximumToolCallingTurns)
         }
       }
 
@@ -100,7 +106,7 @@
         // limit the number of tool-calling turns to bound the number of requests.
         let isAtToolCallingTurnLimit =
           GeminiRequestTranslator.toolCallingTurnCount(in: request.transcript)
-          >= Self.maximumToolCallingTurns
+          >= configuration.maximumToolCallingTurns
         let generateRequest = try GeminiRequestTranslator.translate(
           request,
           isAtToolCallingTurnLimit: isAtToolCallingTurnLimit

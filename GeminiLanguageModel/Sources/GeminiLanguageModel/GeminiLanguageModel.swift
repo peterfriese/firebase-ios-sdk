@@ -66,13 +66,15 @@
       modelResource: ModelResource,
       endpointConfiguration: EndpointConfiguration,
       headerProvider: (@Sendable () async throws -> [String: String])? = nil,
-      configuration: URLSessionConfiguration = .ephemeral
+      configuration: URLSessionConfiguration = .ephemeral,
+      maximumToolCallingTurns: Int = Executor.maximumToolCallingTurns
     ) {
       executorConfiguration = Executor.Configuration(
         modelResource: modelResource,
         endpointConfiguration: endpointConfiguration,
         headerProvider: headerProvider.map { HeaderProvider($0) },
-        sessionConfiguration: configuration
+        sessionConfiguration: configuration,
+        maximumToolCallingTurns: maximumToolCallingTurns
       )
     }
   }
