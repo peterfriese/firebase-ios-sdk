@@ -66,7 +66,10 @@
             isAtToolCallingTurnLimit: isAtToolCallingTurnLimit
           )
         )
-        $0.generationConfig = try translateGenerationConfig(schema: request.schema)
+        $0.generationConfig = try translateGenerationConfig(
+          schema: request.schema,
+          reasoningLevel: request.contextOptions.reasoningLevel
+        )
       }
     }
 
@@ -151,19 +154,55 @@
       return turnCount
     }
 
-    /// Translates an optional `GenerationSchema` into a Gemini `GenerationConfig`.
-    ///
-    /// - Parameter schema: An optional generation schema specifying structured output constraints.
-    /// - Returns: A `GenerationConfig` configured with response schema, or `nil` if `schema`
-    ///   is `nil`.
-    /// - Throws: An error if encoding the schema fails or if an unsupported generation guide is
-    ///   detected.
-    static func translateGenerationConfig(schema: GenerationSchema?) throws -> GenerationConfig? {
-      guard let schema else { return nil }
+    /// Translates an optional `GenerationSchema` and `ContextOptions.ReasoningLevel`
+    /// into a Gemini `GenerationConfig`.
+    static func translateGenerationConfig(
+      schema: GenerationSchema?,
+      reasoningLevel: ContextOptions.ReasoningLevel? = nil
+    ) throws -> GenerationConfig? {
+      let thinkingConfig = translateThinkingConfig(reasoningLevel: reasoningLevel)
+      guard schema != nil || thinkingConfig != nil else { return nil }
 
       return try GenerationConfig {
-        $0.responseMIMEType = "application/json"
-        $0.responseJSONSchema = try schema.toGeminiJSONSchema()
+        if let schema {
+          $0.responseMIMEType = "application/json"
+          $0.responseJSONSchema = try schema.toGeminiJSONSchema()
+        }
+        $0.thinkingConfig = thinkingConfig
+      }
+    }
+
+    /// Maps Foundation Models `ContextOptions.ReasoningLevel` to Gemini `ThinkingConfig`.
+    static func translateThinkingConfig(
+      reasoningLevel: ContextOptions.ReasoningLevel?
+    ) -> ThinkingConfig? {
+      guard let reasoningLevel else { return nil }
+      let level: ThinkingConfig.ThinkingLevel
+      switch reasoningLevel {
+      case .light:
+        level = .low
+      case .moderate:
+        level = .medium
+      case .deep:
+        level = .high
+      case .custom(let raw):
+        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "minimal", "none", "off":
+          level = .minimal
+        case "low", "light":
+          level = .low
+        case "medium", "moderate":
+          level = .medium
+        case "high", "deep":
+          level = .high
+        default:
+          level = .unrecognized(raw.uppercased())
+        }
+      @unknown default:
+        return nil
+      }
+      return ThinkingConfig {
+        $0.thinkingLevel = level
       }
     }
 

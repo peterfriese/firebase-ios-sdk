@@ -81,12 +81,19 @@
       static let maximumToolCallingTurns = 10
 
       private let configuration: Configuration
+      private let client: GeminiAPIClient
 
       /// Initializes a new executor with the specified configuration.
       ///
       /// - Parameter configuration: The executor configuration.
       public init(configuration: Configuration) throws {
         self.configuration = configuration
+        self.client = GeminiAPIClient(
+          modelResource: configuration.modelResource,
+          endpointConfiguration: configuration.endpointConfiguration,
+          headerProvider: configuration.headerProvider,
+          sessionConfiguration: configuration.sessionConfiguration
+        )
       }
 
       /// Responds to a generation request from a Foundation Models session.
@@ -110,13 +117,6 @@
         let generateRequest = try GeminiRequestTranslator.translate(
           request,
           isAtToolCallingTurnLimit: isAtToolCallingTurnLimit
-        )
-
-        let client = GeminiAPIClient(
-          modelResource: configuration.modelResource,
-          endpointConfiguration: configuration.endpointConfiguration,
-          headerProvider: configuration.headerProvider,
-          sessionConfiguration: configuration.sessionConfiguration
         )
 
         let responseEntryID = UUID().uuidString
