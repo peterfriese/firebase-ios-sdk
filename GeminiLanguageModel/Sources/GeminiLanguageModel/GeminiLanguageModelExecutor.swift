@@ -43,6 +43,10 @@
         /// An optional async provider for dynamic headers (such as API keys or Bearer tokens).
         let headerProvider: HeaderProvider?
 
+        /// Optional static HTTP headers (value-equatable/hashable so identical direct-API configs
+        /// hit `LanguageModelSession`'s executor cache and reuse a single `URLSession`).
+        let staticHeaders: [String: String]?
+
         /// The `URLSessionConfiguration` to use.
         let sessionConfiguration: URLSessionConfiguration
 
@@ -55,18 +59,21 @@
         ///   - modelResource: The model resource configuration.
         ///   - endpointConfiguration: The network endpoint configuration.
         ///   - headerProvider: An optional async provider for dynamic headers.
+        ///   - staticHeaders: Optional value-equatable static HTTP headers.
         ///   - sessionConfiguration: The `URLSessionConfiguration` to use.
         ///   - maximumToolCallingTurns: Maximum tool-calling turns allowed per prompt.
         init(
           modelResource: ModelResource,
           endpointConfiguration: EndpointConfiguration,
           headerProvider: HeaderProvider?,
+          staticHeaders: [String: String]? = nil,
           sessionConfiguration: URLSessionConfiguration,
           maximumToolCallingTurns: Int = Executor.maximumToolCallingTurns
         ) {
           self.modelResource = modelResource
           self.endpointConfiguration = endpointConfiguration
           self.headerProvider = headerProvider
+          self.staticHeaders = staticHeaders
           self.sessionConfiguration = sessionConfiguration
           self.maximumToolCallingTurns = max(1, maximumToolCallingTurns)
         }
@@ -88,10 +95,18 @@
       /// - Parameter configuration: The executor configuration.
       public init(configuration: Configuration) throws {
         self.configuration = configuration
+        let resolvedHeaderProvider: HeaderProvider?
+        if let headerProvider = configuration.headerProvider {
+          resolvedHeaderProvider = headerProvider
+        } else if let staticHeaders = configuration.staticHeaders {
+          resolvedHeaderProvider = HeaderProvider { staticHeaders }
+        } else {
+          resolvedHeaderProvider = nil
+        }
         self.client = GeminiAPIClient(
           modelResource: configuration.modelResource,
           endpointConfiguration: configuration.endpointConfiguration,
-          headerProvider: configuration.headerProvider,
+          headerProvider: resolvedHeaderProvider,
           sessionConfiguration: configuration.sessionConfiguration
         )
       }
@@ -162,7 +177,8 @@
               try Self.validateFunctionCalls(
                 in: parts,
                 for: request,
-                isAtToolCallingTurnLimit: isAtToolCallingTurnLimit
+                isAtToolCallingTurnLimit: isAtToolCallingTurnLimit,
+                maximumToolCallingTurns: configuration.maximumToolCallingTurns
               )
 
               for part in parts {
@@ -301,7 +317,8 @@
       static func validateFunctionCalls(
         in parts: [Part],
         for request: LanguageModelExecutorGenerationRequest,
-        isAtToolCallingTurnLimit: Bool
+        isAtToolCallingTurnLimit: Bool,
+        maximumToolCallingTurns: Int = Executor.maximumToolCallingTurns
       ) throws {
         for part in parts {
           guard case .functionCall(let call) = part.data else { continue }
@@ -309,7 +326,8 @@
           if let reason = functionCallRejectionReason(
             forFunctionNamed: name,
             in: request,
-            isAtToolCallingTurnLimit: isAtToolCallingTurnLimit
+            isAtToolCallingTurnLimit: isAtToolCallingTurnLimit,
+            maximumToolCallingTurns: maximumToolCallingTurns
           ) {
             throw GeminiLanguageModel.Error.invalidResponse(
               GeminiLanguageModel.Error.InvalidResponse(debugDescription: reason)
@@ -353,7 +371,8 @@
       static func functionCallRejectionReason(
         forFunctionNamed name: String,
         in request: LanguageModelExecutorGenerationRequest,
-        isAtToolCallingTurnLimit: Bool
+        isAtToolCallingTurnLimit: Bool,
+        maximumToolCallingTurns: Int = Executor.maximumToolCallingTurns
       ) -> String? {
         if request.generationOptions.toolCallingMode?.kind == .disallowed {
           return """

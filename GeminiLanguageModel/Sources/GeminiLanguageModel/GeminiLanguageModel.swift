@@ -73,6 +73,27 @@
         modelResource: modelResource,
         endpointConfiguration: endpointConfiguration,
         headerProvider: headerProvider.map { HeaderProvider($0) },
+        staticHeaders: nil,
+        sessionConfiguration: configuration,
+        maximumToolCallingTurns: maximumToolCallingTurns
+      )
+    }
+
+    /// Initializes a new Gemini language model with value-equatable static HTTP headers so
+    /// repeated initializations with identical parameters reuse the cached executor and
+    /// underlying `URLSession`.
+    package init(
+      modelResource: ModelResource,
+      endpointConfiguration: EndpointConfiguration,
+      staticHeaders: [String: String],
+      configuration: URLSessionConfiguration = .ephemeral,
+      maximumToolCallingTurns: Int = Executor.maximumToolCallingTurns
+    ) {
+      executorConfiguration = Executor.Configuration(
+        modelResource: modelResource,
+        endpointConfiguration: endpointConfiguration,
+        headerProvider: nil,
+        staticHeaders: staticHeaders,
         sessionConfiguration: configuration,
         maximumToolCallingTurns: maximumToolCallingTurns
       )

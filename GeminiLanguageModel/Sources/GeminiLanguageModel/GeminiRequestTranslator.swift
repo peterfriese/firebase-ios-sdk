@@ -186,7 +186,9 @@
       case .deep:
         level = .high
       case .custom(let raw):
-        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return nil }
+        switch normalized {
         case "minimal", "none", "off":
           level = .minimal
         case "low", "light":
@@ -196,7 +198,7 @@
         case "high", "deep":
           level = .high
         default:
-          level = .unrecognized(raw.uppercased())
+          level = .unrecognized(normalized.uppercased())
         }
       @unknown default:
         return nil
