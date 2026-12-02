@@ -204,6 +204,7 @@
         return nil
       }
       return ThinkingConfig {
+        $0.includeThoughts = (level != .minimal)
         $0.thinkingLevel = level
       }
     }
